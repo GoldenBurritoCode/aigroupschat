@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Groepschat (Auto Connect)</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+<h2>AI Groepschat</h2>
+
+<input id="name" placeholder="Je naam"><br><br>
+
+<div id="chat" style="height:300px;overflow:auto;border:1px solid black;"></div><br>
+
+<input id="msg" placeholder="Typ bericht">
+<button onclick="sendMsg()">Verstuur</button>
+
+<script>
+const chat = document.getElementById("chat");
+let connections = [];
+let history = [];
+
+function log(m){
+  chat.innerHTML += "<div>" + m + "</div>";
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function fakeAI(message){
+  let last = history.slice(-5).join(" ");
+  if(last.includes("hallo")) return "AI: Iedereen zegt hallo 👋";
+  return "AI denkt: " + message;
+}
+
+// room id uit URL
+let room = location.hash.replace("#","");
+if(!room){
+  room = Math.random().toString(36).substr(2,6);
+  location.hash = room;
+}
+
+const peer = new Peer();
+let isHost = false;
+
+peer.on('open', id => {
+  if(location.hash === "#"+room){
+    isHost = true;
+    log("Jij bent host. Deel deze link:");
+    log(location.href);
+  }
+});
+
+peer.on('connection', conn => {
+  setupConn(conn);
+});
+
+function connectToHost(){
+  const conn = peer.connect(room);
+  setupConn(conn);
+}
+
+function setupConn(conn){
+  connections.push(conn);
+
+  conn.on('open', () => {});
+
+  conn.on('data', data => {
+    history.push(data);
+    updateChat();
+  });
+}
+
+function updateChat(){
+  chat.innerHTML = "";
+  history.forEach(m => log(m));
+}
+
+function sendMsg(){
+  const name = document.getElementById("name").value;
+  const m = document.getElementById("msg").value;
+
+  let full = name + ": " + m;
+  history.push(full);
+  broadcast(full);
+
+  let ai = fakeAI(m);
+  history.push(ai);
+  broadcast(ai);
+
+  updateChat();
+  document.getElementById("msg").value = "";
+}
+
+function broadcast(m){
+  connections.forEach(c => c.send(m));
+}
+
+// automatisch verbinden als niet host
+setTimeout(() => {
+  if(peer.id && peer.id !== room){
+    connectToHost();
+  }
+}, 1500);
+</script>
+
+</body>
+</html>
